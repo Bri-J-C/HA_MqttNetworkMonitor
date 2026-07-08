@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+
+# Client/runtime config with real values — but KEEP the add-on manifest + examples
+config.yaml
+!mqtt-network-monitor-addon/config.yaml
+config.remote.yaml
+config.*-ready.yaml
+config.local.yaml
+credentials.*
+**/ha_token
+**/*token*
+**/*secret*
+*.key
+*.pem
+*.crt
+nonce.state.json
+
+# Local infra / dev tooling — kept out of the public repo
+tools/
+deploy.sh
+.env
+.env.local
+/data/
+*.log
+
+# Claude / internal notes — not for public
+CLAUDE.md
+.claude/
+.claude.local.md
+.superpowers/
+docs/superpowers/
+TODO.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+screenshot/

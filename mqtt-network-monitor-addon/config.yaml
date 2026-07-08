@@ -1,0 +1,35 @@
+name: "MQTT Network Monitor (Secure)"
+description: "Network monitoring dashboard with bundled TLS broker + certificate pairing"
+version: 0.5.0-secure.13
+slug: "mqtt_network_monitor_secure"
+url: "https://github.com/user/mqtt-network-monitor"
+arch:
+  - aarch64
+  - amd64
+init: false
+startup: application
+homeassistant_api: true
+ingress: true
+ingress_port: 8100
+panel_icon: "mdi:lan"
+panel_title: "Network Monitor (Secure)"
+# Expose the bundled Mosquitto TLS port on the LAN so monitor clients can
+# reach it. The add-on runs its own broker — it does not reuse core-mosquitto.
+ports:
+  8883/tcp: 9883
+  8100/tcp: 8100
+ports_description:
+  8883/tcp: "MQTT over TLS (mutual cert auth — clients are paired via the add-on UI)"
+  8100/tcp: "HTTPS pairing endpoint (LAN-reachable — /api/pair/complete is public, token is the auth)"
+options:
+  log_level: "info"
+  broker_public_host: "10.0.0.8"
+  dev_mode: false
+schema:
+  log_level: list(debug|info|warning|error)
+  # The hostname that monitor clients will use to reach the broker. Baked
+  # into the broker's TLS cert SAN and returned to clients in the pairing
+  # response so they know where to connect.
+  broker_public_host: str
+  # Development bypass — see run.sh. Should remain false in production.
+  dev_mode: bool

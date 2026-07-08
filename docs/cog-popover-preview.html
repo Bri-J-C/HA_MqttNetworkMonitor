@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0a0a1a;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    padding: 24px;
+  }
+
+  h2 { color: #00D4FF; font-size: 20px; margin-bottom: 4px; }
+  .sub { color: rgba(255,255,255,0.4); font-size: 13px; margin-bottom: 32px; }
+
+  .section {
+    background: rgba(255,255,255,0.05); border-radius: 8px; padding: 16px;
+    margin-bottom: 24px;
+  }
+  .section-title {
+    font-size: 12px; color: #238ecc; text-transform: uppercase;
+    letter-spacing: 1px; margin-bottom: 12px; font-weight: 600;
+  }
+
+  .attr-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+  }
+
+  /* ====== CARD ====== */
+  .tile {
+    background: #0d0d1f; border-radius: 8px; padding: 10px 12px; position: relative;
+  }
+  .tile.ok { border: 1px solid #04d65c; }
+  .tile.exceeded { border: 1px solid #ffb74d; }
+  .tile.critical { border: 1px solid #ef5350; }
+
+  .tile .top {
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .tile .label {
+    font-size: 10px; color: #fff; text-transform: uppercase;
+    letter-spacing: 0.5px; display: flex; align-items: center; gap: 4px;
+  }
+  .tile .pin { font-size: 10px; opacity: 0.3; cursor: pointer; user-select: none; }
+  .tile .pin.on { opacity: 1; }
+  .tile .top-right { display: flex; align-items: center; gap: 6px; }
+  .tile .del { font-size: 12px; color: rgba(255,255,255,0.2); cursor: pointer; }
+  .tile .del:hover { color: #ef5350; }
+
+  .tile .val-row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-top: 4px;
+  }
+  .tile .val { font-size: 18px; font-weight: 700; color: #00D4FF; }
+  .tile .unit { font-size: 11px; color: rgba(255,255,255,0.5); font-weight: 400; }
+  .tile.exceeded .val { color: #ffb74d; }
+  .tile.critical .val { color: #ef5350; }
+
+  .tile .cog {
+    font-size: 14px; color: rgba(255,255,255,0.45); cursor: pointer; transition: color 0.2s;
+  }
+  .tile .cog:hover { color: #00D4FF; }
+  .tile .cog.active { color: #00D4FF; }
+
+  /* ====== POPOVER ====== */
+  .popover-anchor { position: relative; }
+  .popover {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: 240px;
+    background: #161630;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    z-index: 100;
+  }
+  .popover::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 12px;
+    width: 10px; height: 10px;
+    background: #161630;
+    border-left: 1px solid rgba(255,255,255,0.1);
+    border-top: 1px solid rgba(255,255,255,0.1);
+    transform: rotate(45deg);
+  }
+
+  .popover .pop-title {
+    font-size: 11px; color: rgba(255,255,255,0.5); text-transform: uppercase;
+    letter-spacing: 0.5px; margin-bottom: 10px; font-weight: 600;
+  }
+
+  .popover .pop-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .popover .pop-row:last-child { margin-bottom: 0; }
+
+  .popover .pop-label {
+    font-size: 11px; color: rgba(255,255,255,0.6);
+  }
+  .popover .pop-label.warn { color: #ffb74d; }
+  .popover .pop-label.crit { color: #ef5350; }
+
+  .popover .pop-input-group {
+    display: flex; align-items: center; gap: 4px;
+  }
+  .popover .pop-op {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 4px; color: rgba(255,255,255,0.5); padding: 3px 6px;
+    font-size: 11px; cursor: pointer; appearance: none;
+    -webkit-appearance: none; -moz-appearance: none;
+  }
+  .popover .pop-op option { background: #161630; color: #fff; }
+  .popover .pop-input {
+    width: 48px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 4px; color: #fff; padding: 4px 6px; font-size: 11px;
+    text-align: center;
+  }
+  .popover .pop-input:focus { outline: none; border-color: rgba(0,212,255,0.4); }
+  .popover .pop-input::placeholder { color: rgba(255,255,255,0.15); }
+
+  .popover .pop-select {
+    flex: 1; min-width: 0;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 4px; color: rgba(255,255,255,0.7); padding: 4px 6px;
+    font-size: 11px; cursor: pointer;
+    appearance: none; -webkit-appearance: none; -moz-appearance: none;
+  }
+  .popover .pop-select option { background: #161630; color: #fff; }
+
+  .popover .pop-divider {
+    border: none; border-top: 1px solid rgba(255,255,255,0.06);
+    margin: 8px 0;
+  }
+
+  /* Toggle — smaller, subtle */
+  .pop-toggle { width: 28px; height: 16px; border-radius: 8px; position: relative; cursor: pointer; flex-shrink: 0; }
+  .pop-toggle.on  { background: #04d65c; }
+  .pop-toggle.off { background: #444; }
+  .pop-toggle-knob {
+    width: 12px; height: 12px; border-radius: 50%; background: #fff;
+    position: absolute; top: 2px; transition: left 0.2s;
+  }
+  .pop-toggle.on  .pop-toggle-knob { left: 14px; }
+  .pop-toggle.off .pop-toggle-knob { left: 2px; }
+
+  .popover .pop-link {
+    font-size: 11px; color: rgba(0,212,255,0.6); cursor: pointer;
+    transition: color 0.2s; text-align: center; display: block;
+    margin-top: 8px; padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .popover .pop-link:hover { color: #00D4FF; }
+
+  .hidden { display: none; }
+
+  .demo-note {
+    font-size: 11px; color: rgba(255,255,255,0.3); margin-top: 8px;
+    font-style: italic;
+  }
+</style>
+<script>
+function togglePopover(el) {
+  const tile = el.closest('.tile');
+  const pop = tile.querySelector('.popover');
+  const isOpen = !pop.classList.contains('hidden');
+  // Close all others first
+  document.querySelectorAll('.popover').forEach(p => p.classList.add('hidden'));
+  document.querySelectorAll('.cog').forEach(c => c.classList.remove('active'));
+  if (!isOpen) {
+    pop.classList.remove('hidden');
+    el.classList.add('active');
+  }
+}
+// Close on outside click
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.popover') && !e.target.closest('.cog')) {
+    document.querySelectorAll('.popover').forEach(p => p.classList.add('hidden'));
+    document.querySelectorAll('.cog').forEach(c => c.classList.remove('active'));
+  }
+});
+</script>
+</head>
+<body>
+
+<h2>Attribute Cards + Cog Popover</h2>
+<p class="sub">Click the ⚙ on any card to see the popover. Everything in one place: thresholds, transform, HA exposure, history.</p>
+
+<div class="section">
+  <div class="section-title">Attributes</div>
+  <div class="attr-grid">
+
+    <!-- CPU USAGE — popover pre-opened -->
+    <div class="tile ok">
+      <div class="top">
+        <div class="label">CPU USAGE <span class="pin on">📌</span></div>
+        <div class="top-right">
+          <span class="del">×</span>
+        </div>
+      </div>
+      <div class="val-row">
+        <div class="val">31.5<span class="unit">%</span></div>
+        <div class="popover-anchor">
+          <span class="cog active" onclick="togglePopover(this)">⚙</span>
+          <div class="popover">
+            <div class="pop-title">CPU USAGE Settings</div>
+
+            <div class="pop-row">
+              <span class="pop-label warn">Warning</span>
+              <div class="pop-input-group">
+                <select class="pop-op"><option>&gt;</option><option>&lt;</option><option>&gt;=</option><option>&lt;=</option></select>
+                <input class="pop-input" value="85">
+              </div>
+            </div>
+
+            <div class="pop-row">
+              <span class="pop-label crit">Critical</span>
+              <div class="pop-input-group">
+                <select class="pop-op"><option>&gt;</option><option>&lt;</option><option>&gt;=</option><option>&lt;=</option></select>
+                <input class="pop-input" value="95">
+              </div>
+            </div>
+
+            <hr class="pop-divider">
+
+            <div class="pop-row">
+              <span class="pop-label">Transform</span>
+              <select class="pop-select">
+                <option>None</option>
+                <option>Round (0)</option>
+                <option>Round (1)</option>
+                <option>Percentage</option>
+              </select>
+            </div>
+
+            <hr class="pop-divider">
+
+            <div class="pop-row">
+              <span class="pop-label">HA Exposure</span>
+              <div class="pop-toggle on"><div class="pop-toggle-knob"></div></div>
+            </div>
+
+            <div class="pop-row">
+              <span class="pop-label">Pin to Card</span>
+              <div class="pop-toggle on"><div class="pop-toggle-knob"></div></div>
+            </div>
+
+            <a class="pop-link">View History</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DISK — click to open -->
+    <div class="tile exceeded">
+      <div class="top">
+        <div class="label">DISK USAGE <span class="pin on">📌</span></div>
+        <div class="top-right">
+          <span class="del">×</span>
+        </div>
+      </div>
+      <div class="val-row">
+        <div class="val">82<span class="unit">%</span></div>
+        <div class="popover-anchor">
+          <span class="cog" onclick="togglePopover(this)">⚙</span>
+          <div class="popover hidden">
+            <div class="pop-title">DISK USAGE Settings</div>
+
+            <div class="pop-row">
+              <span class="pop-label warn">Warning</span>
+              <div class="pop-input-group">
+                <select class="pop-op"><option selected>&gt;</option><option>&lt;</option></select>
+                <input class="pop-input" value="80">
+              </div>
+            </div>
+
+            <div class="pop-row">
+              <span class="pop-label crit">Critical</span>
+              <div class="pop-input-group">
+                <select class="pop-op"><option>&gt;</option><option>&lt;</option></select>
+                <input class="pop-input" value="95">
+              </div>
+            </div>
+
+            <hr class="pop-divider">
+
+            <div class="pop-row">
+              <span class="pop-label">Transform</span>
+              <select class="pop-select">
+                <option>None</option>
+                <option>Round (0)</option>
+              </select>
+            </div>
+
+            <hr class="pop-divider">
+
+            <div class="pop-row">
+              <span class="pop-label">HA Exposure</span>
+              <div class="pop-toggle on"><div class="pop-toggle-knob"></div></div>
+            </div>
+
+            <div class="pop-row">
+              <span class="pop-label">Pin to Card</span>
+              <div class="pop-toggle on"><div class="pop-toggle-knob"></div></div>
+            </div>
+
+            <a class="pop-link">View History</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MEMORY — click to open -->
+    <div class="tile ok">
+      <div class="top">
+        <div class="label">MEMORY <span class="pin on">📌</span></div>
+        <div class="top-right">
+          <span class="del">×</span>
+        </div>
+      </div>
+      <div class="val-row">
+        <div class="val">41.5<span class="unit">%</span></div>
+        <div class="popover-anchor">
+          <span class="cog" onclick="togglePopover(this)">⚙</span>
+          <div class="popover hidden">
+            <div class="pop-title">MEMORY Settings</div>
+
+            <div class="pop-row">
+              <span class="pop-label warn">Warning</span>
+              <div class="pop-input-group">
+                <select class="pop-op"><option>&gt;</option><option>&lt;</option></select>
+                <input class="pop-input" value="90">
+              </div>
+            </div>
+
+            <div class="pop-row">
+              <span class="pop-label crit">Critical</span>
+              <div class="pop-input-group">
+                <select class="pop-op"><option>&gt;</option><option>&lt;</option></select>
+                <input class="pop-input" placeholder="—">
+              </div>
+            </div>
+
+            <hr class="pop-divider">
+
+            <div class="pop-row">
+              <span class="pop-label">Transform</span>
+              <select class="pop-select"><option>None</option></select>
+            </div>
+
+            <hr class="pop-divider">
+
+            <div class="pop-row">
+              <span class="pop-label">HA Exposure</span>
+              <div class="pop-toggle off"><div class="pop-toggle-knob"></div></div>
+            </div>
+
+            <div class="pop-row">
+              <span class="pop-label">Pin to Card</span>
+              <div class="pop-toggle on"><div class="pop-toggle-knob"></div></div>
+            </div>
+
+            <a class="pop-link">View History</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CPU TEMP — critical -->
+    <div class="tile critical">
+      <div class="top">
+        <div class="label">CPU TEMP <span class="pin on">📌</span></div>
+        <div class="top-right">
+          <span class="del">×</span>
+        </div>
+      </div>
+      <div class="val-row">
+        <div class="val">91<span class="unit">°C</span></div>
+        <div class="popover-anchor">
+          <span class="cog" onclick="togglePopover(this)">⚙</span>
+          <div class="popover hidden">
+            <div class="pop-title">CPU TEMP Settings</div>
+
+            <div class="pop-row">
+              <span class="pop-label warn">Warning</span>
+              <div class="pop-input-group">
+                <select class="pop-op"><option>&gt;</option></select>
+                <input class="pop-input" value="75">
+              </div>
+            </div>
+
+            <div class="pop-row">
+              <span class="pop-label crit">Critical</span>
+              <div class="pop-input-group">
+                <select class="pop-op"><option>&gt;</option></select>
+                <input class="pop-input" value="90">
+              </div>
+            </div>
+
+            <hr class="pop-divider">
+
+            <div class="pop-row">
+              <span class="pop-label">Transform</span>
+              <select class="pop-select"><option>C to F</option><option>None</option></select>
+            </div>
+
+            <hr class="pop-divider">
+
+            <div class="pop-row">
+              <span class="pop-label">HA Exposure</span>
+              <div class="pop-toggle on"><div class="pop-toggle-knob"></div></div>
+            </div>
+
+            <div class="pop-row">
+              <span class="pop-label">Pin to Card</span>
+              <div class="pop-toggle on"><div class="pop-toggle-knob"></div></div>
+            </div>
+
+            <a class="pop-link">View History</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- No thresholds cards -->
+    <div class="tile">
+      <div class="top">
+        <div class="label">UPTIME</div>
+        <div class="top-right"><span class="del">×</span></div>
+      </div>
+      <div class="val-row">
+        <div class="val" style="font-size:16px">6d 5h 37m</div>
+        <div class="popover-anchor">
+          <span class="cog" onclick="togglePopover(this)">⚙</span>
+          <div class="popover hidden">
+            <div class="pop-title">UPTIME Settings</div>
+            <div class="pop-row">
+              <span class="pop-label warn">Warning</span>
+              <div class="pop-input-group">
+                <select class="pop-op"><option>&gt;</option><option>&lt;</option></select>
+                <input class="pop-input" placeholder="—">
+              </div>
+            </div>
+            <div class="pop-row">
+              <span class="pop-label crit">Critical</span>
+              <div class="pop-input-group">
+                <select class="pop-op"><option>&gt;</option><option>&lt;</option></select>
+                <input class="pop-input" placeholder="—">
+              </div>
+            </div>
+            <hr class="pop-divider">
+            <div class="pop-row">
+              <span class="pop-label">Transform</span>
+              <select class="pop-select"><option selected>Duration</option><option>None</option></select>
+            </div>
+            <hr class="pop-divider">
+            <div class="pop-row">
+              <span class="pop-label">HA Exposure</span>
+              <div class="pop-toggle on"><div class="pop-toggle-knob"></div></div>
+            </div>
+            <div class="pop-row">
+              <span class="pop-label">Pin to Card</span>
+              <div class="pop-toggle off"><div class="pop-toggle-knob"></div></div>
+            </div>
+            <a class="pop-link">View History</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tile">
+      <div class="top">
+        <div class="label">ENS33 IP</div>
+        <div class="top-right"><span class="del">×</span></div>
+      </div>
+      <div class="val-row">
+        <div class="val" style="font-size:16px">10.0.0.39</div>
+        <div class="popover-anchor">
+          <span class="cog" onclick="togglePopover(this)">⚙</span>
+          <div class="popover hidden">
+            <div class="pop-title">ENS33 IP Settings</div>
+            <div class="pop-row">
+              <span class="pop-label warn">Warning</span>
+              <div class="pop-input-group">
+                <select class="pop-op"><option>&gt;</option></select>
+                <input class="pop-input" placeholder="—">
+              </div>
+            </div>
+            <div class="pop-row">
+              <span class="pop-label crit">Critical</span>
+              <div class="pop-input-group">
+                <select class="pop-op"><option>&gt;</option></select>
+                <input class="pop-input" placeholder="—">
+              </div>
+            </div>
+            <hr class="pop-divider">
+            <div class="pop-row">
+              <span class="pop-label">Transform</span>
+              <select class="pop-select"><option>None</option></select>
+            </div>
+            <hr class="pop-divider">
+            <div class="pop-row">
+              <span class="pop-label">HA Exposure</span>
+              <div class="pop-toggle off"><div class="pop-toggle-knob"></div></div>
+            </div>
+            <div class="pop-row">
+              <span class="pop-label">Pin to Card</span>
+              <div class="pop-toggle off"><div class="pop-toggle-knob"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<p class="demo-note">Click any ⚙ to open its popover. Click outside or another ⚙ to close. The HA toggle uses green instead of cyan to avoid competing with the value color.</p>
+
+</body>
+</html>

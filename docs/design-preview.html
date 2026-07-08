@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design Preview - MQTT Network Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a1a;
+    color: #fff;
+    font-family: system-ui, sans-serif;
+    padding: 40px;
+  }
+
+  h1 {
+    font-family: 'IBM Plex Sans', sans-serif;
+    color: #00D4FF;
+    font-size: 28px;
+    margin-bottom: 8px;
+  }
+  .subtitle { color: rgba(255,255,255,0.4); margin-bottom: 48px; font-size: 14px; }
+
+  .comparison {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    margin-bottom: 64px;
+  }
+  .side { position: relative; }
+  .side-label {
+    position: absolute;
+    top: -28px;
+    left: 0;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: rgba(255,255,255,0.3);
+  }
+  .side-label.new { color: #04d65c; }
+
+  .section-title {
+    font-size: 20px;
+    color: #00D4FF;
+    margin-bottom: 24px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(0,212,255,0.15);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 600;
+  }
+
+  /* ============================
+     #1 TYPOGRAPHY COMPARISON
+     ============================ */
+
+  /* CURRENT: system font everything */
+  .current-card {
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    padding: 14px;
+    border-left: 3px solid #04d65c;
+  }
+  .current-card .name { font-size: 14px; font-weight: 600; }
+  .current-card .type { font-size: 11px; color: rgba(255,255,255,0.5); margin: 4px 0 8px; }
+  .current-card .attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .current-card .attr { font-size: 11px; }
+  .current-card .attr-value { color: #00D4FF; font-weight: 500; }
+  .current-card .header { display: flex; justify-content: space-between; align-items: center; }
+  .current-card .status {
+    font-size: 11px; padding: 2px 8px; border-radius: 10px;
+    background: rgba(4,214,92,0.15); color: #04d65c;
+  }
+  .current-card .tags { display: flex; gap: 4px; margin-top: 8px; }
+  .current-card .tag { font-size: 9px; color: rgba(0,212,255,0.45); }
+  .current-card .tag-sep { font-size: 9px; color: rgba(255,255,255,0.1); }
+
+  /* NEW: IBM Plex pairing */
+  .new-card {
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    padding: 16px;
+    border-left: 3px solid #04d65c;
+    font-family: 'IBM Plex Sans', sans-serif;
+    transition: all 0.2s;
+  }
+  .new-card:hover {
+    background: rgba(255,255,255,0.08);
+    transform: translateY(-1px);
+  }
+  .new-card .name { font-size: 14px; font-weight: 600; letter-spacing: 0.01em; }
+  .new-card .type {
+    font-size: 11px; color: rgba(255,255,255,0.5); margin: 4px 0 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.03em;
+  }
+  .new-card .attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .new-card .attr {
+    font-size: 11px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    color: rgba(255,255,255,0.6);
+  }
+  .new-card .attr-value {
+    color: #00D4FF;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 500;
+    font-size: 12px;
+  }
+  .new-card .header { display: flex; justify-content: space-between; align-items: center; }
+  .new-card .status {
+    font-size: 10px; padding: 3px 10px; border-radius: 10px;
+    background: rgba(4,214,92,0.15); color: #04d65c;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .new-card .tags { display: flex; gap: 6px; margin-top: 10px; }
+  .new-card .tag {
+    font-size: 9px; color: rgba(0,212,255,0.6);
+    font-family: 'IBM Plex Mono', monospace;
+    background: rgba(0,212,255,0.06);
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+
+  /* ============================
+     #2 ATTRIBUTE TILES COMPARISON
+     ============================ */
+
+  .current-tiles {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+  }
+  .current-tile {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .current-tile .tile-label {
+    font-size: 10px; text-transform: uppercase; color: rgba(255,255,255,0.4);
+    margin-bottom: 4px; display: flex; align-items: center; gap: 4px;
+  }
+  .current-tile .tile-value {
+    font-size: 28px; font-weight: 600; color: #fff;
+  }
+  .current-tile .tile-unit { font-size: 14px; color: rgba(255,255,255,0.4); }
+  .current-tile .tile-thresholds {
+    display: flex; gap: 8px; margin-top: 6px; font-size: 10px;
+  }
+  .current-tile .warn-label { color: #ffb74d; }
+  .current-tile .crit-label { color: #ef5350; }
+  .current-tile .thresh-input {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+    color: #fff; padding: 2px 6px; border-radius: 3px; width: 40px;
+    font-size: 10px; text-align: center;
+  }
+  .current-tile .tile-actions {
+    display: flex; gap: 4px; margin-top: 6px; font-size: 10px;
+  }
+  .current-tile .tile-action {
+    color: rgba(255,255,255,0.3); cursor: pointer; font-size: 10px;
+  }
+
+  /* NEW TILES */
+  .new-tiles {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;
+  }
+  .new-tile {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 16px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    position: relative;
+    overflow: hidden;
+  }
+  .new-tile::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--tile-accent, rgba(0,212,255,0.3));
+  }
+  .new-tile .tile-label {
+    font-size: 10px; text-transform: uppercase; color: rgba(255,255,255,0.45);
+    margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+    letter-spacing: 0.08em;
+    font-weight: 500;
+  }
+  .new-tile .tile-label .pin-icon { color: #00D4FF; font-size: 12px; }
+  .new-tile .tile-value {
+    font-size: 32px; font-weight: 600; color: #fff;
+    font-family: 'IBM Plex Mono', monospace;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .new-tile .tile-unit {
+    font-size: 14px; color: rgba(255,255,255,0.3);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .new-tile .tile-thresholds {
+    display: flex; gap: 16px; margin-top: 12px; font-size: 11px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255,255,255,0.04);
+  }
+  .new-tile .thresh-group { display: flex; align-items: center; gap: 6px; }
+  .new-tile .warn-label {
+    color: #ffb74d; font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; font-weight: 500;
+  }
+  .new-tile .crit-label {
+    color: #ef5350; font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; font-weight: 500;
+  }
+  .new-tile .thresh-input {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    color: #fff; padding: 4px 8px; border-radius: 4px; width: 48px;
+    font-size: 11px; text-align: center;
+    font-family: 'IBM Plex Mono', monospace;
+    transition: border-color 0.2s;
+  }
+  .new-tile .thresh-input:focus {
+    outline: none; border-color: rgba(0,212,255,0.4);
+  }
+  .new-tile .tile-footer {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 10px; font-size: 11px;
+  }
+  .new-tile .history-link {
+    color: rgba(0,212,255,0.5); cursor: pointer;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    transition: color 0.2s;
+  }
+  .new-tile .history-link:hover { color: #00D4FF; }
+
+  .new-tile.warning .tile-value { color: #ffb74d; }
+  .new-tile.warning::before { background: rgba(255,183,77,0.6); }
+
+  /* ============================
+     #3 DEVICE TYPE INDICATORS
+     ============================ */
+
+  .device-type-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+  }
+
+  /* Current: plain text */
+  .current-type-card {
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    padding: 14px;
+    border-left: 3px solid #04d65c;
+    text-align: center;
+  }
+  .current-type-card .name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .current-type-card .type-text { font-size: 11px; color: rgba(255,255,255,0.5); }
+
+  /* New: with icons */
+  .new-type-card {
+    background: rgba(255,255,255,0.05);
+    border-radius: 10px;
+    padding: 16px;
+    border-left: 3px solid #04d65c;
+    font-family: 'IBM Plex Sans', sans-serif;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .new-type-card:hover {
+    background: rgba(255,255,255,0.08);
+  }
+  .device-icon {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .device-icon.linux {
+    background: rgba(255,183,77,0.12);
+    color: #ffb74d;
+  }
+  .device-icon.windows {
+    background: rgba(0,120,215,0.15);
+    color: #4fc3f7;
+  }
+  .device-icon.esp32 {
+    background: rgba(4,214,92,0.12);
+    color: #04d65c;
+  }
+  .device-icon.unknown {
+    background: rgba(255,255,255,0.06);
+    color: rgba(255,255,255,0.4);
+  }
+  .new-type-card .card-body { flex: 1; min-width: 0; }
+  .new-type-card .header { display: flex; justify-content: space-between; align-items: center; }
+  .new-type-card .name { font-size: 14px; font-weight: 600; }
+  .new-type-card .status {
+    font-size: 10px; padding: 3px 10px; border-radius: 10px;
+    background: rgba(4,214,92,0.15); color: #04d65c;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase;
+  }
+  .new-type-card .type-meta {
+    font-size: 11px; color: rgba(255,255,255,0.4); margin: 3px 0 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    display: flex; gap: 8px; align-items: center;
+  }
+  .new-type-card .type-badge {
+    font-size: 9px; padding: 1px 6px; border-radius: 3px;
+    text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500;
+  }
+  .type-badge.linux { background: rgba(255,183,77,0.12); color: #ffb74d; }
+  .type-badge.windows { background: rgba(0,120,215,0.15); color: #4fc3f7; }
+  .type-badge.esp32 { background: rgba(4,214,92,0.12); color: #04d65c; }
+  .new-type-card .attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .new-type-card .attr { font-size: 11px; color: rgba(255,255,255,0.5); }
+  .new-type-card .attr-value {
+    color: #00D4FF; font-family: 'IBM Plex Mono', monospace;
+    font-weight: 500; font-size: 12px;
+  }
+  .new-type-card .tags { display: flex; gap: 6px; margin-top: 8px; }
+  .new-type-card .tag {
+    font-size: 9px; color: rgba(0,212,255,0.6);
+    font-family: 'IBM Plex Mono', monospace;
+    background: rgba(0,212,255,0.06);
+    padding: 2px 6px; border-radius: 3px;
+  }
+
+  /* Topology node comparison */
+  .topo-comparison {
+    display: flex; gap: 40px; justify-content: center; padding: 40px 0;
+  }
+  .topo-node-current {
+    width: 140px; padding: 12px; text-align: center;
+    background: rgba(255,255,255,0.05);
+    border: 1.5px solid #04d65c;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .topo-node-current .node-status { font-size: 11px; color: rgba(255,255,255,0.5); }
+
+  .topo-node-new {
+    width: 160px; padding: 14px 16px; text-align: center;
+    background: rgba(255,255,255,0.04);
+    border: 1.5px solid #04d65c;
+    border-radius: 10px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    position: relative;
+  }
+  .topo-node-new .node-icon {
+    font-size: 20px; margin-bottom: 6px;
+  }
+  .topo-node-new .node-name {
+    font-size: 13px; font-weight: 600;
+  }
+  .topo-node-new .node-status {
+    font-size: 10px; color: rgba(255,255,255,0.4);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .topo-node-new .node-type-badge {
+    position: absolute; top: -8px; right: -8px;
+    font-size: 8px; padding: 2px 6px; border-radius: 4px;
+    text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;
+  }
+  .topo-node-new.linux .node-type-badge { background: #ffb74d; color: #0a0a1a; }
+  .topo-node-new.windows .node-type-badge { background: #4fc3f7; color: #0a0a1a; }
+  .topo-node-new.esp32 .node-type-badge { background: #04d65c; color: #0a0a1a; }
+
+  .topo-node-new::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 140%; height: 140%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(4,214,92,0.04) 0%, transparent 70%);
+    z-index: -1;
+    animation: pulse 3s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.5; transform: translate(-50%, -50%) scale(1); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+  }
+</style>
+</head>
+<body>
+
+<h1>MQTT Network Monitor - Design Proposals</h1>
+<p class="subtitle">Side-by-side comparison: Current vs Proposed</p>
+
+<!-- #1 TYPOGRAPHY -->
+<div class="section-title">#1 Typography: System Default vs IBM Plex Pairing</div>
+<div class="comparison">
+  <div class="side">
+    <div class="side-label">Current</div>
+    <div class="current-card">
+      <div class="header">
+        <span class="name">Dev Workstation</span>
+        <span class="status">&#9679; online</span>
+      </div>
+      <div class="type">linux</div>
+      <div class="attrs">
+        <div class="attr">cpu usage: <span class="attr-value">31.5%</span></div>
+        <div class="attr">disk usage: <span class="attr-value">59%</span></div>
+        <div class="attr">memory usage: <span class="attr-value">41.5%</span></div>
+        <div class="attr">uptime: <span class="attr-value">6d 5h 37m</span></div>
+      </div>
+      <div class="tags">
+        <span class="tag">office</span>
+        <span class="tag-sep">&middot;</span>
+        <span class="tag">development</span>
+        <span class="tag-sep">&middot;</span>
+        <span class="tag">workstation</span>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="side-label new">Proposed</div>
+    <div class="new-card">
+      <div class="header">
+        <span class="name">Dev Workstation</span>
+        <span class="status">&#9679; online</span>
+      </div>
+      <div class="type">linux</div>
+      <div class="attrs">
+        <div class="attr">cpu usage: <span class="attr-value">31.5%</span></div>
+        <div class="attr">disk usage: <span class="attr-value">59%</span></div>
+        <div class="attr">memory usage: <span class="attr-value">41.5%</span></div>
+        <div class="attr">uptime: <span class="attr-value">6d 5h 37m</span></div>
+      </div>
+      <div class="tags">
+        <span class="tag">office</span>
+        <span class="tag">development</span>
+        <span class="tag">workstation</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- #2 ATTRIBUTE TILES -->
+<div class="section-title">#2 Attribute Tiles: Cramped vs Spacious</div>
+<div class="comparison" style="grid-template-columns: 1fr;">
+  <div class="side">
+    <div class="side-label">Current</div>
+    <div class="current-tiles">
+      <div class="current-tile">
+        <div class="tile-label">CPU USAGE <span style="color:#00D4FF">&#128204;</span> &times;</div>
+        <div class="tile-value">31.5<span class="tile-unit">%</span></div>
+        <div class="tile-thresholds">
+          <span class="warn-label">WARN</span> &gt; <input class="thresh-input" value="85">
+          <span class="crit-label">CRIT</span> &gt; <input class="thresh-input" value="95">
+        </div>
+        <div class="tile-actions">
+          <span class="tile-action">TRANSFORM None</span>
+        </div>
+        <div style="margin-top:4px;font-size:10px;color:rgba(255,255,255,0.3)">&#9656; History</div>
+      </div>
+      <div class="current-tile">
+        <div class="tile-label">MEMORY USAGE <span style="color:#00D4FF">&#128204;</span> &times;</div>
+        <div class="tile-value">41.5<span class="tile-unit">%</span></div>
+        <div class="tile-thresholds">
+          <span class="warn-label">WARN</span> &gt; <input class="thresh-input" value="90">
+          <span class="crit-label">CRIT</span> &gt; <input class="thresh-input" value="">
+        </div>
+        <div class="tile-actions">
+          <span class="tile-action">TRANSFORM None</span>
+        </div>
+        <div style="margin-top:4px;font-size:10px;color:rgba(255,255,255,0.3)">&#9656; History</div>
+      </div>
+      <div class="current-tile">
+        <div class="tile-label">DISK USAGE <span style="color:#00D4FF">&#128204;</span> &times;</div>
+        <div class="tile-value" style="color:#ffb74d">59<span class="tile-unit">%</span></div>
+        <div class="tile-thresholds">
+          <span class="warn-label">WARN</span> &gt; <input class="thresh-input" value="80">
+          <span class="crit-label">CRIT</span> &gt; <input class="thresh-input" value="">
+        </div>
+        <div class="tile-actions">
+          <span class="tile-action">TRANSFORM None</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="comparison" style="grid-template-columns: 1fr; margin-top: -40px;">
+  <div class="side">
+    <div class="side-label new">Proposed</div>
+    <div class="new-tiles">
+      <div class="new-tile" style="--tile-accent: rgba(0,212,255,0.4)">
+        <div class="tile-label"><span class="pin-icon">&#128204;</span> CPU USAGE</div>
+        <div class="tile-value">31.5<span class="tile-unit">%</span></div>
+        <div class="tile-thresholds">
+          <div class="thresh-group">
+            <span class="warn-label">WARN</span>
+            <span style="color:rgba(255,255,255,0.2)">&gt;</span>
+            <input class="thresh-input" value="85">
+          </div>
+          <div class="thresh-group">
+            <span class="crit-label">CRIT</span>
+            <span style="color:rgba(255,255,255,0.2)">&gt;</span>
+            <input class="thresh-input" value="95">
+          </div>
+        </div>
+        <div class="tile-footer">
+          <span class="history-link">&#9656; History</span>
+        </div>
+      </div>
+      <div class="new-tile" style="--tile-accent: rgba(0,212,255,0.4)">
+        <div class="tile-label"><span class="pin-icon">&#128204;</span> MEMORY USAGE</div>
+        <div class="tile-value">41.5<span class="tile-unit">%</span></div>
+        <div class="tile-thresholds">
+          <div class="thresh-group">
+            <span class="warn-label">WARN</span>
+            <span style="color:rgba(255,255,255,0.2)">&gt;</span>
+            <input class="thresh-input" value="90">
+          </div>
+          <div class="thresh-group">
+            <span class="crit-label">CRIT</span>
+            <span style="color:rgba(255,255,255,0.2)">&gt;</span>
+            <input class="thresh-input" value="">
+          </div>
+        </div>
+        <div class="tile-footer">
+          <span class="history-link">&#9656; History</span>
+        </div>
+      </div>
+      <div class="new-tile warning" style="--tile-accent: rgba(255,183,77,0.6)">
+        <div class="tile-label"><span class="pin-icon">&#128204;</span> DISK USAGE</div>
+        <div class="tile-value">59<span class="tile-unit">%</span></div>
+        <div class="tile-thresholds">
+          <div class="thresh-group">
+            <span class="warn-label">WARN</span>
+            <span style="color:rgba(255,255,255,0.2)">&gt;</span>
+            <input class="thresh-input" value="80">
+          </div>
+          <div class="thresh-group">
+            <span class="crit-label">CRIT</span>
+            <span style="color:rgba(255,255,255,0.2)">&gt;</span>
+            <input class="thresh-input" value="">
+          </div>
+        </div>
+        <div class="tile-footer">
+          <span class="history-link">&#9656; History</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- #3 DEVICE TYPE INDICATORS -->
+<div class="section-title">#3 Device Type Indicators: Text-only vs Icons + Badges</div>
+
+<p style="color:rgba(255,255,255,0.4); margin-bottom: 20px; font-size: 13px;">Dashboard cards:</p>
+<div class="comparison">
+  <div class="side">
+    <div class="side-label">Current</div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+      <div class="current-type-card">
+        <div class="name">Dev Workstation</div>
+        <div class="type-text">linux</div>
+      </div>
+      <div class="current-type-card">
+        <div class="name">Desktop</div>
+        <div class="type-text">windows</div>
+      </div>
+      <div class="current-type-card">
+        <div class="name">Laptop</div>
+        <div class="type-text">windows</div>
+      </div>
+      <div class="current-type-card">
+        <div class="name">Intercom3</div>
+        <div class="type-text">ha_intercom</div>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="side-label new">Proposed</div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <div class="new-type-card">
+        <div class="device-icon linux">&#128039;</div>
+        <div class="card-body">
+          <div class="header">
+            <span class="name">Dev Workstation</span>
+          </div>
+          <div class="type-meta">
+            <span class="type-badge linux">linux</span>
+          </div>
+          <div class="attrs">
+            <div class="attr">cpu: <span class="attr-value">31.5%</span></div>
+            <div class="attr">mem: <span class="attr-value">41.5%</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="new-type-card">
+        <div class="device-icon windows">&#128187;</div>
+        <div class="card-body">
+          <div class="header">
+            <span class="name">Desktop</span>
+          </div>
+          <div class="type-meta">
+            <span class="type-badge windows">windows</span>
+          </div>
+          <div class="attrs">
+            <div class="attr">cpu: <span class="attr-value">25.8%</span></div>
+            <div class="attr">mem: <span class="attr-value">47.3%</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="new-type-card">
+        <div class="device-icon windows">&#128187;</div>
+        <div class="card-body">
+          <div class="header">
+            <span class="name">Laptop</span>
+          </div>
+          <div class="type-meta">
+            <span class="type-badge windows">windows</span>
+          </div>
+          <div class="attrs">
+            <div class="attr">cpu: <span class="attr-value">1.3%</span></div>
+            <div class="attr">mem: <span class="attr-value">48.5%</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="new-type-card">
+        <div class="device-icon esp32">&#9881;</div>
+        <div class="card-body">
+          <div class="header">
+            <span class="name">Intercom3</span>
+          </div>
+          <div class="type-meta">
+            <span class="type-badge esp32">esp32</span>
+          </div>
+          <div class="attrs">
+            <div class="attr">rssi: <span class="attr-value">-19dBm</span></div>
+            <div class="attr">up: <span class="attr-value">1d 12h</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p style="color:rgba(255,255,255,0.4); margin-bottom: 20px; font-size: 13px;">Topology nodes:</p>
+<div class="comparison">
+  <div class="side">
+    <div class="side-label">Current</div>
+    <div class="topo-comparison">
+      <div class="topo-node-current">
+        <div>Dev Workstat</div>
+        <div class="node-status">online</div>
+      </div>
+      <div class="topo-node-current">
+        <div>Intercom3</div>
+        <div class="node-status">online</div>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="side-label new">Proposed</div>
+    <div class="topo-comparison">
+      <div class="topo-node-new linux">
+        <span class="node-type-badge" style="background:#ffb74d;color:#0a0a1a">LNX</span>
+        <div class="node-icon">&#128039;</div>
+        <div class="node-name">Dev Workstation</div>
+        <div class="node-status">online</div>
+      </div>
+      <div class="topo-node-new esp32">
+        <span class="node-type-badge" style="background:#04d65c;color:#0a0a1a">ESP</span>
+        <div class="node-icon">&#9881;</div>
+        <div class="node-name">Intercom3</div>
+        <div class="node-status">online</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
