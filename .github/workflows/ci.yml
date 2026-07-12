@@ -36,7 +36,7 @@ jobs:
       - name: Install client dependencies
         run: |
           cd monitor-clients/python
-          pip install paho-mqtt psutil PyYAML pytest
+          pip install paho-mqtt psutil PyYAML pytest cryptography
       - name: Run client tests
         run: |
           cd monitor-clients/python
