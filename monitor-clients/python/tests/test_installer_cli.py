@@ -68,7 +68,8 @@ def test_run_install_happy_path_dev_mode(tmp_path: Path) -> None:
 
     install_dir = tmp_path / "installdir"
     import mqtt_monitor.pairing as _p
-    with patch.object(_p, "_post_json", fake_post):
+    with patch.object(_p, "_post_json", fake_post), \
+         patch("mqtt_monitor.installer_gui._check_ha_reachable", return_value=None):
         installer.run_install(
             ha_host="10.0.0.8",
             token="MQTT-FAKE-FAKE",
@@ -87,7 +88,8 @@ def test_run_install_surfaces_pairing_error(tmp_path: Path) -> None:
     from mqtt_monitor.pairing import PairingError
     def fail(*a, **kw):
         raise PairingError("HTTP 401: bad token")
-    with patch("mqtt_monitor.pairing._post_json", fail):
+    with patch("mqtt_monitor.pairing._post_json", fail), \
+         patch("mqtt_monitor.installer_gui._check_ha_reachable", return_value=None):
         with pytest.raises(installer.InstallError, match="Pairing failed"):
             installer.run_install(
                 ha_host="10.0.0.8",
