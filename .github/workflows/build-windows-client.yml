@@ -67,7 +67,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install paho-mqtt psutil pyyaml pyinstaller
+          pip install paho-mqtt psutil pyyaml pyinstaller cryptography
 
       - name: Set version from tag
         working-directory: monitor-clients/python
