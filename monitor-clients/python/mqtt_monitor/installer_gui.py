@@ -39,6 +39,10 @@ SERVICE_NAME = "MQTTNetworkMonitor"
 SERVICE_DISPLAY = "MQTT Network Monitor"
 INSTALL_DIR = Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "MQTTNetworkMonitor"
 
+# Records which client version currently occupies an install dir, so the
+# installer can show "1.5.1 -> 1.5.3" and offer an in-place upgrade.
+VERSION_MARKER = "installed_version.txt"
+
 BG = "#1a1a2e"
 BG_LIGHT = "#22223a"
 BG_INPUT = "#2a2a44"
@@ -219,6 +223,9 @@ def run_install(
     # 5. Install + start service
     if register_service and sys.platform == "win32":
         _install_and_start_service(install_dir, log=log)
+
+    # 6. Record the installed version so a later run can offer an upgrade.
+    _write_version_marker(install_dir)
 
 
 def _stop_and_remove_existing_service(*, log=print) -> None:
@@ -436,6 +443,80 @@ def _log_service_diagnostics(install_dir: Path, *, log=print) -> None:
     log(f"Full logs are in: {install_dir} and {pysvc_log}")
 
 
+def _is_installed(install_dir: Path = INSTALL_DIR) -> bool:
+    """True if install_dir holds a paired install (config + client key)."""
+    d = Path(install_dir)
+    return (d / "config.yaml").exists() and (d / "client.key").exists()
+
+
+def _installed_version(install_dir: Path = INSTALL_DIR) -> str | None:
+    """Version currently installed in install_dir, or None if unknown/absent."""
+    try:
+        return (Path(install_dir) / VERSION_MARKER).read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
+
+
+def _write_version_marker(install_dir: Path = INSTALL_DIR) -> None:
+    from mqtt_monitor.version import __version__
+    try:
+        (Path(install_dir) / VERSION_MARKER).write_text(__version__, encoding="utf-8")
+    except OSError as exc:  # noqa: BLE001
+        logging.warning("Could not write version marker: %s", exc)
+
+
+def run_upgrade(
+    install_dir: Path = INSTALL_DIR,
+    *,
+    register_service: bool = True,
+    log=print,
+) -> None:
+    """Upgrade an existing install in place: swap the monitor binary + support
+    files and restart the service, KEEPING the existing pairing (config.yaml,
+    certs, nonce state). No pairing token required.
+
+    Raises InstallError if no existing install is present.
+    """
+    install_dir = Path(install_dir)
+    if sys.platform == "win32" and not _is_admin():
+        raise InstallError("Upgrade must be run as Administrator")
+
+    if not _is_installed(install_dir):
+        raise InstallError(
+            f"No existing install found at {install_dir}. "
+            "Run a first-time Install with a pairing token instead."
+        )
+
+    from mqtt_monitor.version import __version__
+    prev = _installed_version(install_dir) or "unknown"
+    log(f"Upgrading in place at {install_dir}")
+    log(f"Version: {prev} -> {__version__} (pairing + config preserved)")
+
+    # 1. Stop + remove the service so the exe isn't held open during the swap.
+    if register_service and sys.platform == "win32":
+        _stop_and_remove_existing_service(log=log)
+
+    # 2. Overwrite exe + _support from the bundle. _copy_monitor_binary only
+    #    writes bundled files, so config.yaml / certs / nonce.state.json are
+    #    left exactly as they were.
+    _copy_monitor_binary(install_dir, log=log)
+
+    # 3. Re-tighten ACLs (freshly copied files inherit the dir ACL, but be safe).
+    if sys.platform == "win32":
+        try:
+            _restrict_acls(install_dir)
+            log("Re-applied ACLs")
+        except Exception as exc:  # noqa: BLE001
+            log(f"WARNING: could not tighten ACLs ({exc}) — upgrade continues")
+
+    # 4. Reinstall + start the service (rebinds to the swapped exe path).
+    if register_service and sys.platform == "win32":
+        _install_and_start_service(install_dir, log=log)
+
+    _write_version_marker(install_dir)
+    log("Upgrade complete.")
+
+
 def run_uninstall(install_dir: Path = INSTALL_DIR, *, log=print) -> None:
     if sys.platform == "win32":
         if not _is_admin():
@@ -470,6 +551,8 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--install-dir", type=Path, default=INSTALL_DIR)
     p.add_argument("--no-service", action="store_true", help="Skip service install (dev only)")
     p.add_argument("--uninstall", action="store_true", help="Uninstall and exit")
+    p.add_argument("--upgrade", action="store_true",
+                   help="Upgrade an existing install in place (keeps pairing; no token needed)")
     p.add_argument("--no-gui", action="store_true", help="Disable Tk prompt even if args missing")
     return p.parse_args(argv)
 
@@ -501,6 +584,18 @@ def main(argv: list[str] | None = None) -> int:
         except InstallError as exc:
             print(f"Uninstall failed: {exc}", file=sys.stderr)
             return 1
+
+    if args.upgrade:
+        try:
+            run_upgrade(
+                install_dir=args.install_dir,
+                register_service=not args.no_service,
+                log=logging.info,
+            )
+            return 0
+        except InstallError as exc:
+            logging.error("Upgrade failed: %s", exc)
+            return 2
 
     silent = bool(args.ha_host and (args.token or args.fleet_key)) or args.no_gui
 
@@ -556,10 +651,22 @@ def _run_gui(args: argparse.Namespace) -> int:
     frame = tk.Frame(root, bg=BG)
     frame.pack(fill="both", expand=True, padx=24, pady=20)
 
+    from mqtt_monitor.version import __version__ as bundled_ver
+    existing_install = _is_installed(args.install_dir)
+    installed_ver = _installed_version(args.install_dir)
+
     tk.Label(frame, text="MQTT Network Monitor", bg=BG, fg=FG, font=FONT_TITLE).pack(anchor="w")
+    if existing_install:
+        subtitle = (
+            f"Existing install detected (v{installed_ver or '?'} → v{bundled_ver}). "
+            "Upgrade keeps your pairing and config — no token needed. "
+            "To re-pair from scratch, fill in the fields and click Install."
+        )
+    else:
+        subtitle = "Pair this PC with the add-on. Get a token from the add-on UI first."
     tk.Label(
         frame,
-        text="Pair this PC with the add-on. Get a token from the add-on UI first.",
+        text=subtitle,
         bg=BG, fg=FG_DIM, font=FONT_SMALL, wraplength=480, justify="left",
     ).pack(anchor="w", pady=(6, 18))
 
@@ -633,9 +740,20 @@ def _run_gui(args: argparse.Namespace) -> int:
     cancel_btn = tk.Button(btn_row, text="Cancel", command=root.destroy,
                            bg=BG_LIGHT, fg=FG, relief="flat", font=FONT, padx=16, pady=6)
     cancel_btn.pack(side="right", padx=(8, 0))
-    install_btn = tk.Button(btn_row, text="Install",
-                            bg=ACCENT, fg=BG, relief="flat", font=FONT_BOLD, padx=16, pady=6)
-    install_btn.pack(side="right")
+    # When an install already exists, Upgrade is the primary (accent) action and
+    # Install (re-pair) is demoted to secondary; otherwise Install is primary.
+    if existing_install:
+        install_btn = tk.Button(btn_row, text="Install (re-pair)",
+                                bg=BG_LIGHT, fg=FG, relief="flat", font=FONT, padx=16, pady=6)
+        install_btn.pack(side="right", padx=(8, 0))
+        upgrade_btn = tk.Button(btn_row, text="Upgrade",
+                                bg=ACCENT, fg=BG, relief="flat", font=FONT_BOLD, padx=16, pady=6)
+        upgrade_btn.pack(side="right")
+    else:
+        install_btn = tk.Button(btn_row, text="Install",
+                                bg=ACCENT, fg=BG, relief="flat", font=FONT_BOLD, padx=16, pady=6)
+        install_btn.pack(side="right")
+        upgrade_btn = None
 
     def _log(msg: str) -> None:
         log_box.insert("end", f"{msg}\n")
@@ -688,6 +806,45 @@ def _run_gui(args: argparse.Namespace) -> int:
         threading.Thread(target=_worker, daemon=True).start()
 
     install_btn.configure(command=_kick_install)
+
+    def _kick_upgrade() -> None:
+        install_btn.configure(state="disabled")
+        if upgrade_btn is not None:
+            upgrade_btn.configure(state="disabled")
+        cancel_btn.configure(state="disabled")
+        status_lbl.configure(text="Upgrading…", fg=FG_DIM)
+        log_box.delete("1.0", "end")
+
+        def _worker() -> None:
+            try:
+                run_upgrade(
+                    install_dir=args.install_dir,
+                    register_service=not args.no_service,
+                    log=_log,
+                )
+                root.after(0, lambda: status_lbl.configure(text="Upgrade complete — service running.", fg=SUCCESS_FG))
+                if upgrade_btn is not None:
+                    root.after(0, lambda: upgrade_btn.configure(text="Finish", state="normal", command=root.destroy))
+                root.after(0, lambda: cancel_btn.configure(state="normal"))
+            except InstallError as exc:
+                root.after(0, lambda e=exc: status_lbl.configure(text=f"Upgrade failed: {e}", fg=ERROR_FG))
+                root.after(0, lambda: install_btn.configure(state="normal"))
+                if upgrade_btn is not None:
+                    root.after(0, lambda: upgrade_btn.configure(state="normal"))
+                root.after(0, lambda: cancel_btn.configure(state="normal"))
+            except Exception:  # noqa: BLE001
+                tb = traceback.format_exc()
+                root.after(0, lambda: _log(tb))
+                root.after(0, lambda: status_lbl.configure(text="Upgrade failed — see log.", fg=ERROR_FG))
+                root.after(0, lambda: install_btn.configure(state="normal"))
+                if upgrade_btn is not None:
+                    root.after(0, lambda: upgrade_btn.configure(state="normal"))
+                root.after(0, lambda: cancel_btn.configure(state="normal"))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    if upgrade_btn is not None:
+        upgrade_btn.configure(command=_kick_upgrade)
 
     # If all required args were passed on the CLI, start installing immediately
     # (useful for a GUI invoked by a scripted launcher).
