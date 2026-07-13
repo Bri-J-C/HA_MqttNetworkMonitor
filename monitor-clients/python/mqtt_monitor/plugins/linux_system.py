@@ -4,6 +4,7 @@ import subprocess
 
 from mqtt_monitor.plugins.base import BasePlugin
 from mqtt_monitor.plugins.utils import (
+    RefreshThrottle,
     make_collector,
     run_command,
     run_command_int,
@@ -148,18 +149,50 @@ class LinuxSystemPlugin(BasePlugin):
     name = "linux_system"
     default_interval = 300  # 5 minutes
 
+    # Immutable at runtime (a change implies a reboot, which restarts the client)
+    # — collect once and cache forever.
+    _STATIC_ATTRIBUTES = frozenset(["kernel_version", "last_boot"])
+    static_attributes = frozenset(_STATIC_ATTRIBUTES)
+
+    # Shell out but change slowly — cap the subprocess to at most once per TTL
+    # seconds so a fast collection interval can't hammer apt/systemctl/docker/ss.
+    # (At intervals >= the TTL this is a no-op; it only bites sub-TTL intervals.)
+    # Not listed here (load_*, swap_usage) are in-process /proc reads — always fresh.
+    _THROTTLED_ATTRIBUTES = {
+        "pending_updates": 3600,   # apt — slow, changes hourly at most
+        "security_updates": 3600,  # apt
+        "ufw_status": 300,         # firewall config — rare
+        "failed_services": 30,
+        "running_services": 30,
+        "docker_running": 30,
+        "docker_total": 30,
+        "logged_in_users": 30,
+        "open_ports": 60,
+    }
+
     def __init__(self, config):
         super().__init__(config)
         self.requested_attributes = config.get("attributes", list(COLLECTORS.keys()))
         self.monitored_services = config.get("services", [])
+        self._static_cache: dict = {}
+        self._throttle = RefreshThrottle()
 
     def collect(self):
         result = {}
         for attr in self.requested_attributes:
+            if attr in self._STATIC_ATTRIBUTES and attr in self._static_cache:
+                result[attr] = self._static_cache[attr]
+                continue
             func = COLLECTORS.get(attr)
             if func:
                 try:
-                    result[attr] = func()
+                    if attr in self._THROTTLED_ATTRIBUTES:
+                        val = self._throttle.get(attr, func, self._THROTTLED_ATTRIBUTES[attr])
+                    else:
+                        val = func()
+                    if attr in self._STATIC_ATTRIBUTES:
+                        self._static_cache[attr] = val
+                    result[attr] = val
                 except Exception:
                     result[attr] = {"value": None, "unit": ""}
 

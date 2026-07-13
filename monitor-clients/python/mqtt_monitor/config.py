@@ -33,6 +33,8 @@ from typing import Any
 
 import yaml
 
+MIN_INTERVAL = 1  # seconds — floor only guards against 0/negative; 1s is honored
+
 
 class ConfigError(Exception):
     """Raised when configuration is invalid or cannot be loaded."""
@@ -132,6 +134,19 @@ class ConfigLoader:
                 plugins[k] = {**plugins[k], **v}
             else:
                 plugins[k] = v
+        # A pushed config carries the collection interval as a single top-level
+        # ``interval`` (see server config_assembler / client _apply_config_update),
+        # NOT as per-plugin entries. Distribute it onto every plugin so a restarted
+        # client resumes the configured interval instead of reverting to defaults.
+        if "interval" in remote:
+            try:
+                interval = max(int(remote["interval"]), MIN_INTERVAL)
+            except (ValueError, TypeError):
+                interval = None
+            if interval is not None:
+                for name, pcfg in plugins.items():
+                    if isinstance(pcfg, dict):
+                        plugins[name] = {**pcfg, "interval": interval}
         return Config(
             broker=config.broker,
             device=config.device,

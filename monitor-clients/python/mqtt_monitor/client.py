@@ -13,14 +13,13 @@ from pathlib import Path
 import paho.mqtt.client as mqtt
 
 from mqtt_monitor.command_handler import CommandHandler
-from mqtt_monitor.config import Config, ConfigLoader
+from mqtt_monitor.config import MIN_INTERVAL, Config, ConfigLoader
 from mqtt_monitor.config_handler import ConfigHandler
 from mqtt_monitor.message import MessageBuilder
 from mqtt_monitor.plugins.registry import PluginRegistry
 
 logger = logging.getLogger(__name__)
 
-MIN_INTERVAL = 5  # seconds — prevents tight loops from misconfigured remotes
 
 
 WATCHDOG_INTERVAL = 10  # seconds between connection health checks

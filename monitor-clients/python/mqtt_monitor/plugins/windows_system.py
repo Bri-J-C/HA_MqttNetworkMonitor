@@ -7,7 +7,7 @@ import re
 import psutil
 
 from mqtt_monitor.plugins.base import BasePlugin
-from mqtt_monitor.plugins.utils import make_collector, run_command
+from mqtt_monitor.plugins.utils import RefreshThrottle, make_collector, run_command
 
 COLLECTORS = {}
 collector = make_collector(COLLECTORS)
@@ -131,7 +131,24 @@ def _firewall_status():
 
 @collector("windows_services_running")
 def _windows_services_running():
-    """Count of running Windows services via psutil (cross-platform safe)."""
+    """Count of running Windows services.
+
+    Prefer psutil.win_service_iter() — it enumerates the SCM in-process, so no
+    per-cycle PowerShell spawn. Fall back to PowerShell only where psutil lacks
+    the Windows service API (older psutil / non-standard build).
+    """
+    if hasattr(psutil, "win_service_iter"):
+        try:
+            count = 0
+            for svc in psutil.win_service_iter():
+                try:
+                    if svc.status() == "running":
+                        count += 1
+                except Exception:
+                    continue  # a service we can't query — skip, don't abort
+            return {"value": count, "unit": "services"}
+        except Exception:
+            pass
     output = run_command(
         'powershell -Command "(Get-Service | Where-Object {$_.Status -eq \'Running\'}).Count"',
         timeout=15,
@@ -155,11 +172,16 @@ class WindowsSystemPlugin(BasePlugin):
     ])
     static_attributes = frozenset(_STATIC_ATTRIBUTES)
 
+    # Attributes that shell out (no psutil equivalent) but change rarely — run
+    # their subprocess at most once per TTL seconds, not every collection cycle.
+    _THROTTLED_ATTRIBUTES = {"firewall_status": 60}
+
     def __init__(self, config):
         super().__init__(config)
         self.requested_attributes = config.get("attributes", list(COLLECTORS.keys()))
         self.monitored_services = config.get("services", [])
         self._static_cache: dict = {}
+        self._throttle = RefreshThrottle()
 
     def collect(self):
         result = {}
@@ -172,7 +194,10 @@ class WindowsSystemPlugin(BasePlugin):
             func = COLLECTORS.get(attr)
             if func:
                 try:
-                    val = func()
+                    if attr in self._THROTTLED_ATTRIBUTES:
+                        val = self._throttle.get(attr, func, self._THROTTLED_ATTRIBUTES[attr])
+                    else:
+                        val = func()
                     # Cache static attributes on first successful collection.
                     if attr in self._STATIC_ATTRIBUTES:
                         self._static_cache[attr] = val
@@ -188,9 +213,15 @@ class WindowsSystemPlugin(BasePlugin):
 
     @staticmethod
     def _check_service(service_name):
-        """Check if a Windows service is running."""
+        """Check if a Windows service is running (psutil in-process, no spawn)."""
         if not re.match(r'^[a-zA-Z0-9_.\-]+$', service_name):
             return {"value": "invalid_name", "unit": ""}
+        if hasattr(psutil, "win_service_get"):
+            try:
+                svc = psutil.win_service_get(service_name)
+                return {"value": svc.status().lower(), "unit": ""}
+            except Exception:
+                pass  # unknown service name / query error — fall through
         try:
             output = run_command(
                 f'powershell -Command "(Get-Service -Name \'{service_name}\').Status"',

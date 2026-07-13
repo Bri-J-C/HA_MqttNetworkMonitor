@@ -33,18 +33,10 @@ class SystemResourcesPlugin(BasePlugin):
     @staticmethod
     @collector("cpu_usage")
     def _cpu_usage():
-        if sys.platform == "win32":
-            try:
-                import subprocess
-                result = subprocess.run(
-                    ["powershell", "-NoProfile", "-Command",
-                     "(Get-Counter '\\Processor(_Total)\\% Processor Time').CounterSamples.CookedValue"],
-                    capture_output=True, text=True, timeout=5
-                )
-                if result.returncode == 0:
-                    return {"value": round(float(result.stdout.strip()), 1), "unit": "%"}
-            except Exception:
-                pass
+        # psutil.cpu_percent(interval=0) is in-process and instant (deltas since
+        # the previous call — warmed up in __init__). Never shell out here: a
+        # per-cycle PowerShell/wmic subprocess adds ~1.5s and, since collection
+        # runs synchronously in the timer thread, floors the collection interval.
         return {"value": psutil.cpu_percent(interval=0), "unit": "%"}
 
     @staticmethod

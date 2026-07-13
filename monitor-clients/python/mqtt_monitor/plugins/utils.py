@@ -2,8 +2,30 @@
 
 import logging
 import subprocess
+import time
 
 logger = logging.getLogger(__name__)
+
+
+class RefreshThrottle:
+    """Serve a cached value, recomputing only after ``ttl`` seconds elapse.
+
+    Decouples a slow, rarely-changing collector (Wi-Fi SSID, gateway, firewall
+    state) from the plugin's collection interval: even if the plugin collects
+    every 1s, the underlying subprocess runs at most once per ``ttl`` seconds.
+    """
+
+    def __init__(self):
+        self._store: dict = {}  # key -> (value, timestamp)
+
+    def get(self, key, fn, ttl, *, now=None):
+        now = time.time() if now is None else now
+        entry = self._store.get(key)
+        if entry is not None and (now - entry[1]) < ttl:
+            return entry[0]
+        value = fn()
+        self._store[key] = (value, now)
+        return value
 
 
 def run_command(cmd, timeout=5):

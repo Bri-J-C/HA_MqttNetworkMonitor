@@ -8,8 +8,14 @@ import subprocess
 import psutil
 
 from mqtt_monitor.plugins.base import BasePlugin
+from mqtt_monitor.plugins.utils import RefreshThrottle
 
 logger = logging.getLogger(__name__)
+
+# SSID and gateway change only on (re)connect/roam — refresh them at most this
+# often regardless of how fast the plugin collects, to avoid a per-cycle
+# subprocess (netsh / Get-NetRoute) that psutil cannot replace.
+_SLOW_REFRESH_TTL = 60  # seconds
 
 try:
     import netifaces
@@ -30,6 +36,7 @@ class NetworkInfoPlugin(BasePlugin):
         super().__init__(config)
         self.interfaces = config.get("interfaces", [])
         self._last_network_info: dict | None = None
+        self._throttle = RefreshThrottle()
 
     def collect(self) -> dict:
         addrs = psutil.net_if_addrs()
@@ -77,8 +84,9 @@ class NetworkInfoPlugin(BasePlugin):
                 result[f"{iface}_tx_bytes"] = {"value": counters.bytes_sent, "unit": "bytes"}
                 result[f"{iface}_rx_bytes"] = {"value": counters.bytes_recv, "unit": "bytes"}
 
-        # Wi-Fi SSID detection (cross-platform)
-        ssid = self._detect_ssid()
+        # Wi-Fi SSID detection (cross-platform) — throttled: it shells out and
+        # the SSID rarely changes, so don't run it every collection cycle.
+        ssid = self._throttle.get("ssid", self._detect_ssid, _SLOW_REFRESH_TTL)
         if ssid:
             result["wifi_ssid"] = {"value": ssid, "unit": ""}
 
@@ -92,7 +100,8 @@ class NetworkInfoPlugin(BasePlugin):
             elif addr.family == AF_LINK:
                 mac = addr.address
 
-        gateway = self._detect_gateway()
+        # Gateway is stable between reconnects — throttle the routing lookup.
+        gateway = self._throttle.get("gateway", self._detect_gateway, _SLOW_REFRESH_TTL)
 
         if ip:
             self._last_network_info = {
